@@ -5,7 +5,7 @@ import { apiRequest, splitList } from "../api.js";
 const emptyQuestion = {
   id: null,
   text: "",
-  optionsText: "",
+  options: ["", "", "", ""],
   keywordsText: "",
   correctAnswerIndex: 0,
 };
@@ -52,9 +52,10 @@ function AdminPage() {
     event.preventDefault();
     setError("");
     setMessage("");
+    const options = questionForm.options.map((option) => option.trim()).filter(Boolean);
     const payload = {
       text: questionForm.text,
-      options: splitList(questionForm.optionsText),
+      options,
       keywords: splitList(questionForm.keywordsText),
       correctAnswerIndex: Number.parseInt(questionForm.correctAnswerIndex, 10),
     };
@@ -125,9 +126,43 @@ function AdminPage() {
     setQuestionForm({
       id: question._id,
       text: question.text,
-      optionsText: question.options.join("\n"),
+      options: [...question.options, "", "", "", ""].slice(0, Math.max(question.options.length, 4)),
       keywordsText: (question.keywords || []).join(", "),
       correctAnswerIndex: question.correctAnswerIndex,
+    });
+  };
+
+  const updateQuestionOption = (index, value) => {
+    setQuestionForm((current) => ({
+      ...current,
+      options: current.options.map((option, optionIndex) => (optionIndex === index ? value : option)),
+    }));
+  };
+
+  const addQuestionOption = () => {
+    setQuestionForm((current) => ({
+      ...current,
+      options: [...current.options, ""],
+    }));
+  };
+
+  const removeQuestionOption = (index) => {
+    setQuestionForm((current) => {
+      if (current.options.length <= 2) {
+        return current;
+      }
+
+      const options = current.options.filter((_option, optionIndex) => optionIndex !== index);
+      const correctAnswerIndex = Math.min(
+        Number.parseInt(current.correctAnswerIndex, 10) || 0,
+        Math.max(options.length - 1, 0)
+      );
+
+      return {
+        ...current,
+        options,
+        correctAnswerIndex,
+      };
     });
   };
 
@@ -172,9 +207,34 @@ function AdminPage() {
             <h2 className="h4">{questionForm.id ? "Edit Question" : "Create Question"}</h2>
             <form className="vstack gap-3" onSubmit={submitQuestion}>
               <textarea className="form-control" rows="2" placeholder="Question text" value={questionForm.text} onChange={(event) => setQuestionForm({ ...questionForm, text: event.target.value })} required />
-              <textarea className="form-control" rows="4" placeholder="Options, one per line" value={questionForm.optionsText} onChange={(event) => setQuestionForm({ ...questionForm, optionsText: event.target.value })} required />
+              <div className="vstack gap-2">
+                <label className="form-label mb-0">Options</label>
+                {questionForm.options.map((option, index) => (
+                  <div className="input-group" key={`question-option-${index}`}>
+                    <span className="input-group-text">Option {index + 1}</span>
+                    <input
+                      className="form-control"
+                      placeholder={`Answer option ${index + 1}`}
+                      value={option}
+                      onChange={(event) => updateQuestionOption(index, event.target.value)}
+                      required={index < 2}
+                    />
+                    {questionForm.options.length > 2 && (
+                      <button className="btn btn-outline-danger" type="button" onClick={() => removeQuestionOption(index)} aria-label={`Remove option ${index + 1}`}>
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button className="btn btn-outline-primary align-self-start" type="button" onClick={addQuestionOption}>
+                  Add option
+                </button>
+              </div>
               <input className="form-control" placeholder="Keywords, comma separated" value={questionForm.keywordsText} onChange={(event) => setQuestionForm({ ...questionForm, keywordsText: event.target.value })} />
-              <input className="form-control" type="number" min="0" value={questionForm.correctAnswerIndex} onChange={(event) => setQuestionForm({ ...questionForm, correctAnswerIndex: event.target.value })} required />
+              <div>
+                <label className="form-label" htmlFor="correctAnswerIndex">Correct Answer Index</label>
+                <input id="correctAnswerIndex" className="form-control" type="number" min="0" max={Math.max(questionForm.options.length - 1, 0)} value={questionForm.correctAnswerIndex} onChange={(event) => setQuestionForm({ ...questionForm, correctAnswerIndex: event.target.value })} required />
+              </div>
               <div className="d-flex gap-2">
                 <button className="btn btn-primary" type="submit">{questionForm.id ? "Update question" : "Create question"}</button>
                 {questionForm.id && <button className="btn btn-outline-secondary" type="button" onClick={() => setQuestionForm(emptyQuestion)}>Cancel</button>}
